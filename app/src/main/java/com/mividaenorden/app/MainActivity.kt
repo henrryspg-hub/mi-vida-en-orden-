@@ -26,11 +26,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mividaenorden.app.data.Habit
+import com.mividaenorden.app.data.StatsCalculator
 import com.mividaenorden.app.ui.MainViewModel
 import com.mividaenorden.app.ui.components.DottedBackground
 import com.mividaenorden.app.ui.components.FloatingBottomNavBar
 import com.mividaenorden.app.ui.components.FocusTimerSheet
 import com.mividaenorden.app.ui.components.MainTab
+import com.mividaenorden.app.ui.components.RoutineExercisesDialog
 import com.mividaenorden.app.ui.screens.AjustesScreen
 import com.mividaenorden.app.ui.screens.HoyScreen
 import com.mividaenorden.app.ui.screens.PlanScreen
@@ -56,11 +59,22 @@ class MainActivity : ComponentActivity() {
 fun MiVidaEnOrdenApp(vm: MainViewModel = viewModel()) {
     val data by vm.data.collectAsState()
     val remainingFocusSeconds by vm.remainingSeconds.collectAsState()
+    val restRemainingSeconds by vm.restRemainingSeconds.collectAsState()
     val focusBanner by vm.focusCompletedBanner.collectAsState()
 
     var currentTab by rememberSaveable { mutableStateOf(MainTab.HOY) }
     var showFocusSheet by remember { mutableStateOf(false) }
+    var routineDialogTarget by remember { mutableStateOf<Pair<String, Int>?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
+
+    val openRoutineFor: (Habit, Int) -> Unit = { habit, dayOfWeek ->
+        if (dayOfWeek in habit.scheduledDays) {
+            routineDialogTarget = habit.id to dayOfWeek
+        } else {
+            val daysLabel = StatsCalculator.formatScheduledDaysSpanish(habit.scheduledDays)
+            vm.showNotice("Bloqueado: ${habit.name} solo corresponde los $daysLabel")
+        }
+    }
 
     LaunchedEffect(focusBanner) {
         val msg = focusBanner
@@ -87,6 +101,7 @@ fun MiVidaEnOrdenApp(vm: MainViewModel = viewModel()) {
                             }
                             showFocusSheet = true
                         },
+                        onOpenRoutine = openRoutineFor,
                         onSaveHabit = vm::saveHabit,
                         onDeleteHabit = vm::deleteHabit,
                         onSaveNote = vm::saveDailyNote
@@ -110,7 +125,8 @@ fun MiVidaEnOrdenApp(vm: MainViewModel = viewModel()) {
                                 vm.prepareFocusForToday()
                             }
                             showFocusSheet = true
-                        }
+                        },
+                        onOpenRoutine = openRoutineFor
                     )
 
                     MainTab.PROGRESO -> ProgresoScreen(
@@ -124,6 +140,7 @@ fun MiVidaEnOrdenApp(vm: MainViewModel = viewModel()) {
                         onUpdateAppStyle = vm::updateAppStyle,
                         onUpdateAccentColor = vm::updateAccentColor,
                         onUpdateDefaultWorkoutMinutes = vm::updateDefaultWorkoutMinutes,
+                        onToggleSmartDayLock = vm::updateSmartDayLock,
                         onResetWeeklyRoutine = vm::resetWeeklyRoutine,
                         onExportJson = vm::exportBackupJson,
                         onImportJson = vm::importBackupJson
@@ -155,18 +172,43 @@ fun MiVidaEnOrdenApp(vm: MainViewModel = viewModel()) {
                 FocusTimerSheet(
                     focusState = data.focusState,
                     remainingSeconds = remainingFocusSeconds,
+                    restRemainingSeconds = restRemainingSeconds,
                     habits = data.habits,
+                    smartDayLockEnabled = data.settings.smartDayLockEnabled,
                     onSelectHabit = vm::selectFocusHabit,
                     onSelectMinutes = vm::setFocusMinutes,
+                    onStartSession = vm::startWorkoutSession,
                     onStartOrResume = vm::startOrResumeFocus,
                     onPause = vm::pauseFocus,
                     onReset = vm::resetFocus,
+                    onCompleteSet = vm::completeCurrentSet,
+                    onSkipRest = vm::skipRest,
+                    onAddRestSeconds = vm::addRestSeconds,
+                    onSelectRestDuration = vm::setRestDurationSeconds,
+                    onStartExercise = vm::startExerciseInSession,
+                    onLoadSuggestions = vm::loadSuggestedExercisesForHabit,
+                    onOpenRoutineEditor = openRoutineFor,
                     onFinishNow = {
                         vm.finishFocusNow()
                         showFocusSheet = false
                     },
                     onDismiss = { showFocusSheet = false }
                 )
+            }
+
+            routineDialogTarget?.let { (habitId, dayOfWeek) ->
+                val targetHabit = data.habits.find { it.id == habitId }
+                if (targetHabit != null) {
+                    RoutineExercisesDialog(
+                        habit = targetHabit,
+                        dayOfWeek = dayOfWeek,
+                        onAddExercise = vm::addRoutineExercise,
+                        onUpdateExerciseRest = vm::updateExerciseRestSeconds,
+                        onToggleExercise = vm::toggleRoutineExerciseDone,
+                        onRemoveExercise = vm::removeRoutineExercise,
+                        onDismiss = { routineDialogTarget = null }
+                    )
+                }
             }
         }
     }

@@ -2,9 +2,11 @@ package com.mividaenorden.app.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,6 +56,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -83,6 +87,7 @@ fun HoyScreen(
     remainingFocusSeconds: Int,
     onToggleHabit: (String, LocalDate) -> Unit,
     onOpenFocus: (Habit?) -> Unit,
+    onOpenRoutine: (Habit, Int) -> Unit,
     onSaveHabit: (String?, String, String, String, List<Int>, Int, String) -> Unit,
     onDeleteHabit: (String) -> Unit,
     onSaveNote: (LocalDate, String) -> Unit
@@ -396,8 +401,10 @@ fun HoyScreen(
                 weekStart = weekStart,
                 scope = scope,
                 collapsed = cardsCollapsed || data.settings.appStyle == "Compacto",
+                smartDayLockEnabled = data.settings.smartDayLockEnabled,
                 completions = data.completions,
                 onToggleDate = { d -> onToggleHabit(habit.id, d) },
+                onLongPressDay = { dayOfWeek -> onOpenRoutine(habit, dayOfWeek) },
                 onStartFocus = { onOpenFocus(habit) },
                 onEdit = {
                     editingHabit = habit
@@ -466,6 +473,7 @@ private fun CircleIconButton(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HabitDashboardCard(
     habit: Habit,
@@ -473,14 +481,18 @@ private fun HabitDashboardCard(
     weekStart: LocalDate,
     scope: HoyScope,
     collapsed: Boolean,
+    smartDayLockEnabled: Boolean,
     completions: List<com.mividaenorden.app.data.HabitCompletion>,
     onToggleDate: (LocalDate) -> Unit,
+    onLongPressDay: (Int) -> Unit,
     onStartFocus: () -> Unit,
     onEdit: () -> Unit
 ) {
     val p = LocalAppPalette.current
+    val haptic = LocalHapticFeedback.current
     val isScheduledToday = StatsCalculator.isScheduledOn(habit, today)
     val isDoneToday = StatsCalculator.isCompletedOn(completions, habit.id, today)
+    val canMarkToday = StatsCalculator.canMarkHabitOnDate(habit, today, today, smartDayLockEnabled)
     val weekPercent = StatsCalculator.habitWeeklyProgressPercent(habit, completions, weekStart)
     val streakWeeks = StatsCalculator.habitStreakWeeks(habit, completions, today)
     val freqLabel = "${habit.scheduledDays.size}x/semana"
@@ -519,6 +531,20 @@ private fun HabitDashboardCard(
                                     color = p.accentBright,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
+                        } else if (smartDayLockEnabled) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = p.cardElevated
+                            ) {
+                                Text(
+                                    text = StatsCalculator.formatScheduledDaysSpanish(habit.scheduledDays),
+                                    color = p.textSecondary,
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                 )
                             }
@@ -574,6 +600,7 @@ private fun HabitDashboardCard(
                 Spacer(modifier = Modifier.width(12.dp))
                 HabitCheckBox(
                     checked = isDoneToday,
+                    locked = !canMarkToday,
                     onToggle = { onToggleDate(today) }
                 )
             }
@@ -592,6 +619,7 @@ private fun HabitDashboardCard(
                                     val done = StatsCalculator.isCompletedOn(completions, habit.id, d)
                                     val sched = StatsCalculator.isScheduledOn(habit, d)
                                     val isToday = d == today
+                                    val hasRoutine = habit.routineByDay[d.dayOfWeek.value].orEmpty().isNotEmpty()
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
@@ -612,7 +640,13 @@ private fun HabitDashboardCard(
                                                 },
                                                 shape = RoundedCornerShape(12.dp)
                                             )
-                                            .clickable { onToggleDate(d) }
+                                            .combinedClickable(
+                                                onClick = { onToggleDate(d) },
+                                                onLongClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    onLongPressDay(d.dayOfWeek.value)
+                                                }
+                                            )
                                             .padding(vertical = 8.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -636,6 +670,7 @@ private fun HabitDashboardCard(
                                                     .background(
                                                         when {
                                                             done -> Color.White
+                                                            hasRoutine -> Color(0xFFF59E0B)
                                                             sched -> p.accentBright
                                                             else -> Color.Transparent
                                                         }
@@ -722,6 +757,18 @@ private fun HabitDashboardCard(
                         }
                     }
 
+                    val targetDayForHint = if (isScheduledToday) today.dayOfWeek.value else habit.scheduledDays.firstOrNull() ?: today.dayOfWeek.value
+                    val dayExercisesCount = habit.routineByDay[targetDayForHint].orEmpty().size
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = if (dayExercisesCount > 0) {
+                            "📋 $dayExercisesCount ejercicio(s) en rutina · Mantén un día para editar"
+                        } else {
+                            "💡 Mantén presionado el día correspondiente para agregar tu rutina"
+                        },
+                        color = p.textSecondary,
+                        fontSize = 11.sp
+                    )
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),

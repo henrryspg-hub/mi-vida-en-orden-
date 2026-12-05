@@ -2,6 +2,8 @@ package com.mividaenorden.app.ui
 
 import android.app.Application
 import android.content.Context
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -18,6 +20,7 @@ import com.mividaenorden.app.data.HabitCompletion
 import com.mividaenorden.app.data.RoomCatalog
 import com.mividaenorden.app.data.StatsCalculator
 import com.mividaenorden.app.data.TodoTask
+import com.mividaenorden.app.data.WorkoutExerciseItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,6 +37,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _remainingSeconds = MutableStateFlow(computeInitialRemaining(_data.value.focusState))
     val remainingSeconds: StateFlow<Int> = _remainingSeconds.asStateFlow()
+
+    private val _restRemainingSeconds = MutableStateFlow(computeInitialRestRemaining(_data.value.focusState))
+    val restRemainingSeconds: StateFlow<Int> = _restRemainingSeconds.asStateFlow()
 
     private val _focusCompletedBanner = MutableStateFlow<String?>(null)
     val focusCompletedBanner: StateFlow<String?> = _focusCompletedBanner.asStateFlow()
@@ -52,7 +58,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     _remainingSeconds.value = fs.remainingSecondsWhenPaused
                 }
-                delay(500L)
+
+                if (fs.isRunning && fs.isResting && fs.restEndTimeEpochMs != null) {
+                    val restRem = ((fs.restEndTimeEpochMs - System.currentTimeMillis()) / 1000L).toInt()
+                    if (restRem <= 0) {
+                        onRestTimerFinishedNaturally()
+                    } else {
+                        _restRemainingSeconds.value = restRem
+                    }
+                } else {
+                    _restRemainingSeconds.value = fs.restDurationSeconds
+                }
+                delay(400L)
             }
         }
     }
@@ -65,6 +82,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun computeInitialRestRemaining(fs: FocusTimerState): Int {
+        return if (fs.isRunning && fs.isResting && fs.restEndTimeEpochMs != null) {
+            ((fs.restEndTimeEpochMs - System.currentTimeMillis()) / 1000L).toInt().coerceAtLeast(0)
+        } else {
+            fs.restDurationSeconds
+        }
+    }
+
     private fun updateAndSave(transform: (AppData) -> AppData) {
         val next = transform(_data.value)
         _data.value = next
@@ -72,50 +97,65 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleHabitCompletion(habitId: String, date: LocalDate) {
+        val today = LocalDate.now()
+        val current = _data.value
+        val habit = current.habits.find { it.id == habitId } ?: return
+        if (!StatsCalculator.canMarkHabitOnDate(habit, date, today, current.settings.smartDayLockEnabled)) {
+            _focusCompletedBanner.value = StatsCalculator.lockReasonMessage(habit, date, today)
+            return
+        }
+
         val iso = date.toString()
-        updateAndSave { current ->
-            val exists = current.completions.any { it.habitId == habitId && it.dateIso == iso }
+        updateAndSave { state ->
+            val exists = state.completions.any { it.habitId == habitId && it.dateIso == iso }
             if (exists) {
-                val nextCompletions = current.completions.filterNot {
+                val nextCompletions = state.completions.filterNot {
                     it.habitId == habitId && it.dateIso == iso
                 }
-                val nextCoins = (current.settings.coins - 10).coerceAtLeast(0)
-                current.copy(
+                val nextCoins = (state.settings.coins - 10).coerceAtLeast(0)
+                state.copy(
                     completions = nextCompletions,
-                    settings = current.settings.copy(coins = nextCoins)
+                    settings = state.settings.copy(coins = nextCoins)
                 )
             } else {
-                val habit = current.habits.find { it.id == habitId }
                 val completion = HabitCompletion(
                     habitId = habitId,
                     dateIso = iso,
                     completedAtEpochMs = System.currentTimeMillis(),
-                    durationMinutes = habit?.durationMinutes ?: current.settings.defaultWorkoutMinutes
+                    durationMinutes = habit.durationMinutes
                 )
-                current.copy(
-                    completions = current.completions + completion,
-                    settings = current.settings.copy(coins = current.settings.coins + 10)
+                state.copy(
+                    completions = state.completions + completion,
+                    settings = state.settings.copy(coins = state.settings.coins + 10)
                 )
             }
         }
     }
 
-    fun markHabitCompletedIfNeeded(habitId: String, date: LocalDate, durationMinutes: Int) {
+    fun markHabitCompletedIfNeeded(habitId: String, date: LocalDate, durationMinutes: Int): Boolean {
+        val today = LocalDate.now()
+        val current = _data.value
+        val habit = current.habits.find { it.id == habitId } ?: return false
+        if (!StatsCalculator.canMarkHabitOnDate(habit, date, today, current.settings.smartDayLockEnabled)) {
+            _focusCompletedBanner.value = StatsCalculator.lockReasonMessage(habit, date, today)
+            return false
+        }
         val iso = date.toString()
-        updateAndSave { current ->
-            val exists = current.completions.any { it.habitId == habitId && it.dateIso == iso }
-            if (exists) return@updateAndSave current
+        updateAndSave { state ->
+            val exists = state.completions.any { it.habitId == habitId && it.dateIso == iso }
+            if (exists) return@updateAndSave state
             val completion = HabitCompletion(
                 habitId = habitId,
                 dateIso = iso,
                 completedAtEpochMs = System.currentTimeMillis(),
                 durationMinutes = durationMinutes
             )
-            current.copy(
-                completions = current.completions + completion,
-                settings = current.settings.copy(coins = current.settings.coins + 10)
+            state.copy(
+                completions = state.completions + completion,
+                settings = state.settings.copy(coins = state.settings.coins + 10)
             )
         }
+        return true
     }
 
     fun saveHabit(
@@ -130,6 +170,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val trimmed = name.trim()
         if (trimmed.isEmpty() || scheduledDays.isEmpty()) return
         updateAndSave { current ->
+            val existing = existingId?.let { id -> current.habits.find { it.id == id } }
             val habit = Habit(
                 id = existingId ?: "habit_${UUID.randomUUID().toString().take(8)}",
                 name = trimmed,
@@ -137,7 +178,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 iconKey = iconKey,
                 scheduledDays = scheduledDays.sorted(),
                 durationMinutes = durationMinutes.coerceIn(5, 240),
-                notes = notes.trim()
+                notes = notes.trim(),
+                routineByDay = existing?.routineByDay ?: emptyMap()
             )
             val nextHabits = if (existingId == null) {
                 current.habits + habit
@@ -154,6 +196,85 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 habits = current.habits.filterNot { it.id == habitId },
                 completions = current.completions.filterNot { it.habitId == habitId }
             )
+        }
+    }
+
+    fun addRoutineExercise(
+        habitId: String,
+        dayOfWeek: Int,
+        name: String,
+        setsReps: String,
+        restSeconds: Int = _data.value.settings.defaultRestSeconds
+    ) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        val item = WorkoutExerciseItem(
+            id = "ex_${UUID.randomUUID().toString().take(8)}",
+            name = trimmed,
+            setsReps = setsReps.trim().ifEmpty { "4x12" },
+            restSeconds = restSeconds.coerceIn(10, 600)
+        )
+        updateAndSave { current ->
+            val nextHabits = current.habits.map { h ->
+                if (h.id == habitId) {
+                    val existingList = h.routineByDay[dayOfWeek].orEmpty()
+                    val nextMap = h.routineByDay.toMutableMap()
+                    nextMap[dayOfWeek] = existingList + item
+                    h.copy(routineByDay = nextMap)
+                } else h
+            }
+            current.copy(habits = nextHabits)
+        }
+    }
+
+    fun updateExerciseRestSeconds(habitId: String, dayOfWeek: Int, exerciseId: String, restSeconds: Int) {
+        val clamped = restSeconds.coerceIn(10, 600)
+        updateAndSave { current ->
+            val nextHabits = current.habits.map { h ->
+                if (h.id == habitId) {
+                    val list = h.routineByDay[dayOfWeek].orEmpty().map { ex ->
+                        if (ex.id == exerciseId) ex.copy(restSeconds = clamped) else ex
+                    }
+                    val nextMap = h.routineByDay.toMutableMap()
+                    nextMap[dayOfWeek] = list
+                    h.copy(routineByDay = nextMap)
+                } else h
+            }
+            current.copy(habits = nextHabits)
+        }
+    }
+
+    fun toggleRoutineExerciseDone(habitId: String, dayOfWeek: Int, exerciseId: String) {
+        val todayIso = LocalDate.now().toString()
+        updateAndSave { current ->
+            val nextHabits = current.habits.map { h ->
+                if (h.id == habitId) {
+                    val list = h.routineByDay[dayOfWeek].orEmpty().map { ex ->
+                        if (ex.id == exerciseId) {
+                            val nextDate = if (ex.isDoneOn(todayIso)) null else todayIso
+                            ex.copy(lastDoneDateIso = nextDate)
+                        } else ex
+                    }
+                    val nextMap = h.routineByDay.toMutableMap()
+                    nextMap[dayOfWeek] = list
+                    h.copy(routineByDay = nextMap)
+                } else h
+            }
+            current.copy(habits = nextHabits)
+        }
+    }
+
+    fun removeRoutineExercise(habitId: String, dayOfWeek: Int, exerciseId: String) {
+        updateAndSave { current ->
+            val nextHabits = current.habits.map { h ->
+                if (h.id == habitId) {
+                    val list = h.routineByDay[dayOfWeek].orEmpty().filterNot { it.id == exerciseId }
+                    val nextMap = h.routineByDay.toMutableMap()
+                    nextMap[dayOfWeek] = list
+                    h.copy(routineByDay = nextMap)
+                } else h
+            }
+            current.copy(habits = nextHabits)
         }
     }
 
@@ -233,6 +354,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectFocusHabit(habit: Habit) {
         val secs = habit.durationMinutes * 60
+        val today = LocalDate.now()
+        val todayDow = today.dayOfWeek.value
+        val todayIso = today.toString()
+        val firstEx = habit.routineByDay[todayDow].orEmpty().firstOrNull { !it.isDoneOn(todayIso) }
+            ?: habit.routineByDay[todayDow].orEmpty().firstOrNull()
+        val restSecs = firstEx?.restSeconds ?: _data.value.settings.defaultRestSeconds
         updateAndSave { current ->
             current.copy(
                 focusState = FocusTimerState(
@@ -241,11 +368,233 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     habitName = habit.name,
                     targetDurationSeconds = secs,
                     remainingSecondsWhenPaused = secs,
-                    endTimeEpochMs = null
+                    endTimeEpochMs = null,
+                    phase = "IDLE",
+                    activeExerciseId = firstEx?.id,
+                    currentSetNumber = 1,
+                    totalSetsForActive = firstEx?.let { DefaultRoutine.parseSetsCount(it.setsReps) } ?: 4,
+                    restDurationSeconds = restSecs,
+                    isResting = false,
+                    restEndTimeEpochMs = null
                 )
             )
         }
         _remainingSeconds.value = secs
+        _restRemainingSeconds.value = restSecs
+    }
+
+    fun startWorkoutSession(habit: Habit) {
+        val today = LocalDate.now()
+        val todayDow = today.dayOfWeek.value
+        val todayIso = today.toString()
+        val secs = habit.durationMinutes * 60
+        val exercises = habit.routineByDay[todayDow].orEmpty()
+        val firstPending = exercises.firstOrNull { !it.isDoneOn(todayIso) } ?: exercises.firstOrNull()
+        val restSecs = firstPending?.restSeconds ?: _data.value.settings.defaultRestSeconds
+        val endMs = System.currentTimeMillis() + secs * 1000L
+        val phase = if (firstPending != null) "ACTIVE_SET" else "BETWEEN_EXERCISES"
+
+        updateAndSave { current ->
+            current.copy(
+                focusState = FocusTimerState(
+                    isRunning = true,
+                    habitId = habit.id,
+                    habitName = habit.name,
+                    targetDurationSeconds = secs,
+                    remainingSecondsWhenPaused = secs,
+                    endTimeEpochMs = endMs,
+                    phase = phase,
+                    activeExerciseId = firstPending?.id,
+                    currentSetNumber = 1,
+                    totalSetsForActive = firstPending?.let { DefaultRoutine.parseSetsCount(it.setsReps) } ?: 4,
+                    restDurationSeconds = restSecs,
+                    isResting = false,
+                    restEndTimeEpochMs = null
+                )
+            )
+        }
+        _remainingSeconds.value = secs
+        _restRemainingSeconds.value = restSecs
+    }
+
+    fun completeCurrentSet() {
+        val current = _data.value
+        val fs = current.focusState
+        val today = LocalDate.now()
+        val todayDow = today.dayOfWeek.value
+        val habit = current.habits.find { it.id == fs.habitId } ?: return
+        val exercises = habit.routineByDay[todayDow].orEmpty()
+        val activeEx = exercises.find { it.id == fs.activeExerciseId }
+
+        if (fs.currentSetNumber < fs.totalSetsForActive) {
+            val restSecs = fs.restDurationSeconds.coerceAtLeast(5)
+            val restEnd = System.currentTimeMillis() + restSecs * 1000L
+            updateAndSave { state ->
+                state.copy(
+                    focusState = state.focusState.copy(
+                        isResting = true,
+                        phase = "RESTING",
+                        restEndTimeEpochMs = restEnd
+                    )
+                )
+            }
+            _restRemainingSeconds.value = restSecs
+        } else {
+            // Last set finished -> mark active exercise done for today
+            val todayIso = today.toString()
+            val updatedExercises = exercises.map { ex ->
+                if (activeEx != null && ex.id == activeEx.id) ex.copy(lastDoneDateIso = todayIso) else ex
+            }
+            val allDone = updatedExercises.isNotEmpty() && updatedExercises.all { it.isDoneOn(todayIso) }
+            val nextPhase = if (allDone) "COMPLETED" else "BETWEEN_EXERCISES"
+
+            updateAndSave { state ->
+                val nextHabits = state.habits.map { h ->
+                    if (h.id == habit.id) {
+                        val map = h.routineByDay.toMutableMap()
+                        map[todayDow] = updatedExercises
+                        h.copy(routineByDay = map)
+                    } else h
+                }
+                state.copy(
+                    habits = nextHabits,
+                    focusState = state.focusState.copy(
+                        isResting = false,
+                        restEndTimeEpochMs = null,
+                        phase = nextPhase,
+                        activeExerciseId = null
+                    )
+                )
+            }
+            vibrateSuccess()
+            if (allDone) {
+                val allowed = StatsCalculator.canMarkHabitOnDate(
+                    habit, today, today, current.settings.smartDayLockEnabled
+                )
+                if (allowed) {
+                    markHabitCompletedIfNeeded(habit.id, today, habit.durationMinutes)
+                }
+                _focusCompletedBanner.value = "¡Rutina de ${habit.name} completada!"
+            }
+        }
+    }
+
+    fun skipRest() {
+        val fs = _data.value.focusState
+        if (!fs.isResting) return
+        val nextSet = (fs.currentSetNumber + 1).coerceAtMost(fs.totalSetsForActive)
+        updateAndSave { state ->
+            state.copy(
+                focusState = state.focusState.copy(
+                    isResting = false,
+                    restEndTimeEpochMs = null,
+                    phase = "ACTIVE_SET",
+                    currentSetNumber = nextSet
+                )
+            )
+        }
+    }
+
+    fun addRestSeconds(extraSeconds: Int) {
+        val fs = _data.value.focusState
+        if (!fs.isResting || fs.restEndTimeEpochMs == null) return
+        val nextEnd = fs.restEndTimeEpochMs + extraSeconds * 1000L
+        updateAndSave { state ->
+            state.copy(
+                focusState = state.focusState.copy(restEndTimeEpochMs = nextEnd)
+            )
+        }
+    }
+
+    fun setRestDurationSeconds(seconds: Int) {
+        val clamped = seconds.coerceIn(10, 600)
+        val todayDow = LocalDate.now().dayOfWeek.value
+        updateAndSave { state ->
+            val fs = state.focusState
+            val nextEnd = if (fs.isResting) System.currentTimeMillis() + clamped * 1000L else fs.restEndTimeEpochMs
+            val nextHabits = if (fs.habitId != null && fs.activeExerciseId != null) {
+                state.habits.map { h ->
+                    if (h.id == fs.habitId) {
+                        val list = h.routineByDay[todayDow].orEmpty().map { ex ->
+                            if (ex.id == fs.activeExerciseId) ex.copy(restSeconds = clamped) else ex
+                        }
+                        val map = h.routineByDay.toMutableMap()
+                        map[todayDow] = list
+                        h.copy(routineByDay = map)
+                    } else h
+                }
+            } else state.habits
+
+            state.copy(
+                habits = nextHabits,
+                settings = state.settings.copy(defaultRestSeconds = clamped),
+                focusState = fs.copy(
+                    restDurationSeconds = clamped,
+                    restEndTimeEpochMs = nextEnd
+                )
+            )
+        }
+        _restRemainingSeconds.value = clamped
+    }
+
+    fun startExerciseInSession(exercise: WorkoutExerciseItem) {
+        val total = DefaultRoutine.parseSetsCount(exercise.setsReps)
+        val exRest = exercise.restSeconds.coerceIn(10, 600)
+        updateAndSave { state ->
+            val fs = state.focusState
+            val shouldStartClock = !fs.isRunning
+            val endMs = if (shouldStartClock) {
+                System.currentTimeMillis() + fs.remainingSecondsWhenPaused.coerceAtLeast(1) * 1000L
+            } else fs.endTimeEpochMs
+            state.copy(
+                focusState = fs.copy(
+                    isRunning = true,
+                    endTimeEpochMs = endMs,
+                    activeExerciseId = exercise.id,
+                    currentSetNumber = 1,
+                    totalSetsForActive = total,
+                    restDurationSeconds = exRest,
+                    isResting = false,
+                    restEndTimeEpochMs = null,
+                    phase = "ACTIVE_SET"
+                )
+            )
+        }
+        _restRemainingSeconds.value = exRest
+    }
+
+    fun loadSuggestedExercisesForHabit(habitId: String, dayOfWeek: Int) {
+        val habit = _data.value.habits.find { it.id == habitId } ?: return
+        val suggestions = DefaultRoutine.suggestedExercisesFor(habit.name)
+        suggestions.forEach { (name, sets, rest) ->
+            addRoutineExercise(habitId, dayOfWeek, name, sets, rest)
+        }
+    }
+
+    private fun onRestTimerFinishedNaturally() {
+        val fs = _data.value.focusState
+        val nextSet = (fs.currentSetNumber + 1).coerceAtMost(fs.totalSetsForActive)
+        updateAndSave { state ->
+            state.copy(
+                focusState = state.focusState.copy(
+                    isResting = false,
+                    restEndTimeEpochMs = null,
+                    phase = "ACTIVE_SET",
+                    currentSetNumber = nextSet
+                )
+            )
+        }
+        vibrateSuccess()
+        playBeep()
+        _focusCompletedBanner.value = "¡Descanso terminado! Comienza Serie $nextSet"
+    }
+
+    private fun playBeep() {
+        try {
+            val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85)
+            tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 350)
+        } catch (_: Exception) {
+        }
     }
 
     fun setFocusMinutes(minutes: Int) {
@@ -268,11 +617,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (fs.isRunning) return
         val rem = fs.remainingSecondsWhenPaused.coerceAtLeast(1)
         val endMs = System.currentTimeMillis() + rem * 1000L
+        val today = LocalDate.now()
+        val todayDow = today.dayOfWeek.value
+        val todayIso = today.toString()
+        val habit = _data.value.habits.find { it.id == fs.habitId }
+        val exercises = habit?.routineByDay?.get(todayDow).orEmpty()
+        val activeEx = exercises.find { it.id == fs.activeExerciseId }
+            ?: exercises.firstOrNull { !it.isDoneOn(todayIso) }
+            ?: exercises.firstOrNull()
+        val nextPhase = when {
+            fs.phase != "IDLE" -> fs.phase
+            activeEx != null -> "ACTIVE_SET"
+            else -> "BETWEEN_EXERCISES"
+        }
         updateAndSave { current ->
             current.copy(
                 focusState = current.focusState.copy(
                     isRunning = true,
-                    endTimeEpochMs = endMs
+                    endTimeEpochMs = endMs,
+                    phase = nextPhase,
+                    activeExerciseId = activeEx?.id ?: fs.activeExerciseId,
+                    totalSetsForActive = activeEx?.let { DefaultRoutine.parseSetsCount(it.setsReps) }
+                        ?: fs.totalSetsForActive
                 )
             )
         }
@@ -305,11 +671,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 focusState = current.focusState.copy(
                     isRunning = false,
                     remainingSecondsWhenPaused = target,
-                    endTimeEpochMs = null
+                    endTimeEpochMs = null,
+                    isResting = false,
+                    restEndTimeEpochMs = null,
+                    phase = "IDLE",
+                    currentSetNumber = 1
                 )
             )
         }
         _remainingSeconds.value = _data.value.focusState.targetDurationSeconds
+        _restRemainingSeconds.value = _data.value.focusState.restDurationSeconds
     }
 
     fun finishFocusNow() {
@@ -317,29 +688,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val today = LocalDate.now()
         val elapsedMins = ((fs.targetDurationSeconds - _remainingSeconds.value) / 60)
             .coerceAtLeast(1)
-        if (fs.habitId != null) {
+        val marked = if (fs.habitId != null) {
             markHabitCompletedIfNeeded(fs.habitId, today, elapsedMins)
-        }
+        } else false
         val label = fs.habitName ?: "Entrenamiento"
         resetFocus()
-        _focusCompletedBanner.value = "¡$label completado! +10 monedas"
+        if (marked) {
+            _focusCompletedBanner.value = "¡$label completado! +10 monedas"
+        }
     }
 
     private fun onTimerFinishedNaturally() {
         val fs = _data.value.focusState
         val today = LocalDate.now()
         val mins = (fs.targetDurationSeconds / 60).coerceAtLeast(1)
-        if (fs.habitId != null) {
+        val marked = if (fs.habitId != null) {
             markHabitCompletedIfNeeded(fs.habitId, today, mins)
-        }
+        } else false
         val label = fs.habitName ?: "Sesión Focus"
         resetFocus()
         vibrateSuccess()
-        _focusCompletedBanner.value = "¡1 hora completada! $label marcado como hecho (+10 monedas)"
+        if (marked) {
+            _focusCompletedBanner.value = "¡1 hora completada! $label marcado como hecho (+10 monedas)"
+        }
     }
 
     fun clearFocusBanner() {
         _focusCompletedBanner.value = null
+    }
+
+    fun showNotice(message: String) {
+        _focusCompletedBanner.value = message
     }
 
     private fun vibrateSuccess() {
@@ -404,6 +783,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 } else current.focusState
             )
         }
+    }
+
+    fun updateSmartDayLock(enabled: Boolean) {
+        updateAndSave { it.copy(settings = it.settings.copy(smartDayLockEnabled = enabled)) }
     }
 
     fun resetWeeklyRoutine() {

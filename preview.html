@@ -529,6 +529,7 @@
     Esmeralda
   </button>
 </div>
+<div class="theme-switcher-bar" id="simDayBar" style="padding:4px 8px;gap:4px;"></div>
 
 <div class="phone-frame" id="appFrame">
   <div class="status-bar">
@@ -553,39 +554,7 @@
 
   <!-- Focus Timer Sheet -->
   <div class="overlay" id="focusOverlay" onclick="if(event.target===this) closeFocus()">
-    <div class="sheet">
-      <div class="sheet-handle"></div>
-      <div style="text-align:center;">
-        <div style="font-size:19px;font-weight:800;">Modo Focus · Entrenamiento</div>
-        <div style="font-size:12px;color:var(--muted);margin-top:4px;">Sesión de 1 hora · Al terminar se marca completado</div>
-      </div>
-      <div class="chips-row" id="focusHabitChips" style="margin-top:14px;justify-content:center;"></div>
-      <div style="display:flex;justify-content:center;margin:16px 0;">
-        <div style="position:relative;width:196px;height:196px;">
-          <svg viewBox="0 0 180 180" width="196" height="196">
-            <circle cx="90" cy="90" r="78" fill="none" stroke="var(--card-elev)" stroke-width="12"/>
-            <circle id="focusRing" cx="90" cy="90" r="78" fill="none" stroke="var(--accent)" stroke-width="12"
-              stroke-linecap="round" stroke-dasharray="490.09" stroke-dashoffset="0"
-              transform="rotate(-90 90 90)"/>
-          </svg>
-          <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;">
-            <div id="focusHabitLabel" style="font-size:13px;font-weight:700;color:var(--accent-bright);">Tríceps</div>
-            <div id="focusTimeDisplay" style="font-size:40px;font-weight:800;letter-spacing:-1px;">60:00</div>
-            <div id="focusStateLabel" style="font-size:11px;color:var(--muted);">Listo para empezar</div>
-          </div>
-        </div>
-      </div>
-      <div style="display:flex;justify-content:center;gap:8px;margin-bottom:18px;" id="focusPresetRow"></div>
-      <div style="display:flex;gap:10px;">
-        <button class="pill-btn" style="padding:13px 16px;" onclick="resetFocus()" id="focusResetBtn"></button>
-        <button class="pill-btn primary" id="focusStartBtn" style="flex:1;justify-content:center;padding:13px;" onclick="toggleFocusRun()"></button>
-      </div>
-      <div style="text-align:center;margin-top:12px;">
-        <button onclick="finishFocusNow()" style="background:none;border:none;color:var(--accent-bright);font-weight:700;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
-          <span id="focusFinishIcon"></span> Terminar y marcar como hecho
-        </button>
-      </div>
-    </div>
+    <div class="sheet" id="focusSheetBody"></div>
   </div>
 
   <!-- Generic Modal Sheet -->
@@ -634,7 +603,8 @@
       phone: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/></svg>`,
       database: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.66 3.13 3 7 3s7-1.34 7-3V6"/><path d="M5 12v6c0 1.66 3.13 3 7 3s7-1.34 7-3v-6"/></svg>`,
       info: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>`,
-      rest: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2 3 3.5 5.5 3.5 8a3.5 3.5 0 0 1-7 0c0-2.5 1.5-5 3.5-8z"/><path d="M5 15c2.5 0 4.5 1.2 7 3.5 2.5-2.3 4.5-3.5 7-3.5"/></svg>`
+      rest: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2 3 3.5 5.5 3.5 8a3.5 3.5 0 0 1-7 0c0-2.5 1.5-5 3.5-8z"/><path d="M5 15c2.5 0 4.5 1.2 7 3.5 2.5-2.3 4.5-3.5 7-3.5"/></svg>`,
+      lock: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`
     };
     return `<span class="svg-ico">${svgs[name] || svgs.sparkles}</span>`;
   }
@@ -670,10 +640,10 @@
   function defaultData() {
     return {
       habits: [
-        { id: 'h_triceps', name: 'Tríceps', category: 'Ejercicio', icon: 'triceps', days: [1,5], duration: 60 },
-        { id: 'h_pecho', name: 'Pecho', category: 'Ejercicio', icon: 'pecho', days: [2,4], duration: 60 },
-        { id: 'h_biceps', name: 'Bíceps', category: 'Ejercicio', icon: 'biceps', days: [3], duration: 60 },
-        { id: 'h_pierna', name: 'Pierna', category: 'Ejercicio', icon: 'pierna', days: [6], duration: 60 }
+        { id: 'h_triceps', name: 'Tríceps', category: 'Ejercicio', icon: 'triceps', days: [1,5], duration: 60, routineByDay: {} },
+        { id: 'h_pecho', name: 'Pecho', category: 'Ejercicio', icon: 'pecho', days: [2,4], duration: 60, routineByDay: {} },
+        { id: 'h_biceps', name: 'Bíceps', category: 'Ejercicio', icon: 'biceps', days: [3], duration: 60, routineByDay: {} },
+        { id: 'h_pierna', name: 'Pierna', category: 'Ejercicio', icon: 'pierna', days: [6], duration: 60, routineByDay: {} }
       ],
       completions: [],
       tasks: [],
@@ -682,6 +652,7 @@
         style: 'Clásico',
         accent: 'crimson_black',
         defaultMinutes: 60,
+        smartDayLock: true,
         coins: 35,
         roomItems: ['cama','escritorio','sofa','armario','alfombra','ventana']
       }
@@ -691,22 +662,71 @@
   let state = (() => {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      return saved && saved.habits ? saved : defaultData();
+      if (saved && saved.habits) {
+        if (saved.settings && saved.settings.smartDayLock === undefined) saved.settings.smartDayLock = true;
+        return saved;
+      }
+      return defaultData();
     } catch { return defaultData(); }
   })();
   function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+  let simulatedDow = null; // null = reloj real de tu PC, o 1..7 para probar otro día
+  function parseIsoLocal(iso) {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(y, m - 1, d, 0, 0, 0, 0);
+  }
+  function getTodayDate() {
+    const real = new Date();
+    real.setHours(0, 0, 0, 0);
+    if (simulatedDow === null) return real;
+    const ws = startOfWeek(real);
+    return addDays(ws, simulatedDow - 1);
+  }
+  function setSimulatedDow(dow) {
+    simulatedDow = dow;
+    planSelectedDate = getTodayDate();
+    renderSimBar();
+    render();
+    if (document.getElementById('focusOverlay').classList.contains('open')) renderFocusSheet();
+  }
+  function renderSimBar() {
+    const real = new Date(); real.setHours(0,0,0,0);
+    const realDow = isoWeekday(real);
+    const labels = [[null, 'Hoy real'], [1,'Lun'], [2,'Mar'], [3,'Mié'], [4,'Jue'], [5,'Vie'], [6,'Sáb'], [7,'Dom']];
+    document.getElementById('simDayBar').innerHTML =
+      `<span style="font-size:11px;color:var(--muted);padding:0 6px;display:inline-flex;align-items:center;">Probar día:</span>` +
+      labels.map(([val, lbl]) => {
+        const active = simulatedDow === val;
+        const extra = val === null ? ` (${DAY_LOWER[realDow-1]})` : '';
+        return `<button class="theme-pill ${active?'active':''}" style="padding:4px 9px;font-size:11px;" onclick="setSimulatedDow(${val === null ? 'null' : val})">${lbl}${extra}</button>`;
+      }).join('');
+  }
 
   let currentTab = 'hoy';
   let hoyScope = 'Semana';
   let hoyCategory = 'Todos';
   let hoyOnlyToday = false;
   let hoyCollapsed = false;
-  let planSelectedDate = new Date(); planSelectedDate.setHours(0,0,0,0);
+  let planSelectedDate = getTodayDate();
   let statsHabitId = null;
   let statsWindowDays = 90;
   let statsYear = new Date().getFullYear();
 
-  let focus = { running: false, habitId: 'h_triceps', targetSecs: 3600, remainingSecs: 3600, interval: null };
+  let focus = {
+    running: false,
+    habitId: 'h_triceps',
+    targetSecs: 3600,
+    remainingSecs: 3600,
+    phase: 'IDLE', // IDLE, ACTIVE_SET, RESTING, BETWEEN_EXERCISES, COMPLETED
+    activeExerciseId: null,
+    currentSet: 1,
+    totalSets: 4,
+    restDuration: 60,
+    restRemaining: 60,
+    resting: false,
+    interval: null
+  };
 
   const THEMES = {
     crimson_black: {
@@ -771,14 +791,192 @@
     return state.completions.some(c => c.habitId === habitId && c.dateIso === iso);
   }
 
+  function formatDaysSpanish(days) {
+    const names = [...days].sort((a,b)=>a-b).map(d => ['','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'][d]);
+    if (names.length <= 1) return names[0] || '';
+    return names.slice(0, -1).join(', ') + ' y ' + names[names.length - 1];
+  }
+
+  function canMarkHabitOnDate(habit, date) {
+    if (!state.settings.smartDayLock) return true;
+    const today = getTodayDate();
+    return isoDate(date) === isoDate(today) && scheduledOn(habit, date);
+  }
+
+  function lockReason(habit, date) {
+    const today = getTodayDate();
+    const daysLbl = formatDaysSpanish(habit.days);
+    if (!scheduledOn(habit, date)) return `Bloqueado: ${habit.name} solo corresponde los ${daysLbl}`;
+    if (isoDate(date) > isoDate(today)) return `Bloqueado: aún no llega ese día. Solo se marca hoy si corresponde`;
+    if (isoDate(date) < isoDate(today)) return `Bloqueado: no puedes marcar días pasados (${habit.name}: ${daysLbl})`;
+    return '';
+  }
+
+  let _lpTimer = null;
+  let _lpFired = false;
+  function startLP(fn) {
+    clearTimeout(_lpTimer);
+    _lpFired = false;
+    _lpTimer = setTimeout(() => {
+      _lpFired = true;
+      if (navigator.vibrate) navigator.vibrate(25);
+      fn();
+    }, 420);
+  }
+  function cancelLP() { clearTimeout(_lpTimer); }
+
+  function openRoutineModalByLongPress(habitId, dayOfWeek) {
+    const h = state.habits.find(x => x.id === habitId);
+    if (!h) return;
+    if (!h.days.includes(dayOfWeek)) {
+      showToast(`Bloqueado: ${h.name} solo corresponde los ${formatDaysSpanish(h.days)}`);
+      return;
+    }
+    openRoutineModal(habitId, dayOfWeek);
+  }
+
+  function formatRestLabel(sec) {
+    const s = Math.max(10, parseInt(sec, 10) || 60);
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    if (m === 0) return `${r}s`;
+    if (r === 0) return `${m}m`;
+    return `${m}m ${r}s`;
+  }
+
+  let modalRestSeconds = 60;
+  const REST_CYCLE = [30, 45, 60, 90, 120, 180];
+
+  function suggestedForHabit(name) {
+    const l = name.toLowerCase();
+    if (l.includes('tríceps') || l.includes('triceps')) return [['Extensión polea alta','4x12',60],['Press francés','4x10',90],['Fondos en paralelas','3x12',90],['Patada con mancuerna','3x15',45]];
+    if (l.includes('pecho')) return [['Press banca plano','4x10',120],['Press inclinado','4x12',90],['Aperturas máquina','3x15',60],['Cruces en polea','3x12',60]];
+    if (l.includes('bíceps') || l.includes('biceps')) return [['Curl barra Z','4x10',90],['Curl martillo','4x12',60],['Banco predicador','3x12',60],['Curl concentrado','3x15',45]];
+    if (l.includes('pierna')) return [['Sentadilla libre','4x10',120],['Prensa 45°','4x12',90],['Extensión cuádriceps','3x15',60],['Curl femoral + gemelos','4x12',60]];
+    return [['Calentamiento','10 min',30],['Serie principal','4x12',90]];
+  }
+
+  function isExDoneToday(ex) {
+    const todayIso = isoDate(getTodayDate());
+    return ex && ex.lastDoneDateIso === todayIso;
+  }
+
+  function openRoutineModal(habitId, dayOfWeek) {
+    const h = state.habits.find(x => x.id === habitId);
+    if (!h) return;
+    if (!h.routineByDay) h.routineByDay = {};
+    const list = h.routineByDay[dayOfWeek] || [];
+    const dayName = formatDaysSpanish([dayOfWeek]);
+    const suggestions = suggestedForHabit(h.name).filter(([sName]) => !list.some(x => x.name.toLowerCase() === sName.toLowerCase()));
+
+    openModal(`
+      <h3 style="margin-bottom:4px;">Rutina · ${h.name} (${dayName})</h3>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:12px;">Cada ejercicio guarda su propio tiempo de descanso</div>
+
+      ${suggestions.length ? `
+        <div style="font-size:11px;color:var(--muted);margin-bottom:6px;">Sugerencias rápidas (+1 toque):</div>
+        <div class="chips-row" style="margin-bottom:12px;">
+          ${suggestions.map(([sn, ss, sr]) => `
+            <div class="chip" style="background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent-bright);font-size:12px;padding:6px 11px;"
+              onclick="addRoutineEx('${h.id}',${dayOfWeek},'${sn}','${ss}',${sr})">+ ${sn} (${formatRestLabel(sr)})</div>
+          `).join('')}
+        </div>
+      ` : ''}
+
+      <div style="max-height:175px;overflow-y:auto;margin-bottom:12px;">
+        ${list.length === 0
+          ? `<div class="card" style="padding:13px;font-size:13px;color:var(--muted);margin-bottom:0;">Aún no agregas ejercicios a esta rutina.</div>`
+          : list.map(ex => {
+            const exRest = ex.restSeconds || 60;
+            const exDone = isExDoneToday(ex);
+            return `
+            <div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 12px;margin-bottom:8px;background:var(--card-elev);">
+              <div class="checkbox-box ${exDone?'checked':''}" style="width:28px;height:28px;border-radius:8px;" onclick="toggleRoutineEx('${h.id}',${dayOfWeek},'${ex.id}')">${exDone?ico('check',15,'var(--accent-bright)'):''}</div>
+              <div style="flex:1;">
+                <div style="font-size:14px;font-weight:700;${exDone?'text-decoration:line-through;color:var(--muted);':''}">${ex.name}</div>
+                <div style="display:flex;align-items:center;gap:6px;margin-top:2px;">
+                  <span style="font-size:11px;color:var(--accent-bright);font-weight:600;">${ex.setsReps}</span>
+                  <span onclick="cycleRoutineExRest('${h.id}',${dayOfWeek},'${ex.id}')" title="Toca para cambiar descanso" style="font-size:10px;font-weight:700;background:var(--accent-soft);color:var(--accent-bright);padding:2px 6px;border-radius:6px;cursor:pointer;">⏱ ${formatRestLabel(exRest)}</span>
+                </div>
+              </div>
+              <button onclick="removeRoutineEx('${h.id}',${dayOfWeek},'${ex.id}')" style="background:none;border:none;color:var(--muted);cursor:pointer;">${ico('trash',16)}</button>
+            </div>`;
+          }).join('')
+        }
+      </div>
+
+      <input class="input" id="rtExName" placeholder="Ejercicio (ej. Sentadilla)"/>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <span style="font-size:11px;color:var(--muted);font-weight:600;">Descanso entre series: <b style="color:var(--accent-bright);" id="rtRestLabel">${formatRestLabel(modalRestSeconds)}</b></span>
+        <div style="display:flex;gap:6px;">
+          <button class="mini-btn" style="padding:3px 8px;font-size:11px;" onclick="modalRestSeconds=Math.max(15,modalRestSeconds-15);openRoutineModal('${h.id}',${dayOfWeek});">-15s</button>
+          <button class="mini-btn" style="padding:3px 8px;font-size:11px;" onclick="modalRestSeconds=Math.min(600,modalRestSeconds+15);openRoutineModal('${h.id}',${dayOfWeek});">+15s</button>
+        </div>
+      </div>
+      <div class="chips-row" style="margin-bottom:10px;">
+        ${REST_CYCLE.map(sec => `
+          <div class="chip ${modalRestSeconds===sec?'active':''}" style="font-size:11px;padding:5px 9px;border-radius:9px;" onclick="modalRestSeconds=${sec};openRoutineModal('${h.id}',${dayOfWeek});">${formatRestLabel(sec)}</div>
+        `).join('')}
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input class="input" id="rtExSets" value="4x12" placeholder="Series (ej. 4x12)" style="margin-bottom:0;flex:1;"/>
+        <button class="pill-btn primary" style="padding:11px 16px;" onclick="submitRoutineEx('${h.id}',${dayOfWeek})">+ Agregar</button>
+      </div>
+    `);
+  }
+
+  function addRoutineEx(habitId, dayOfWeek, name, setsReps, restSeconds) {
+    const h = state.habits.find(x => x.id === habitId);
+    if (!h) return;
+    if (!h.routineByDay) h.routineByDay = {};
+    if (!h.routineByDay[dayOfWeek]) h.routineByDay[dayOfWeek] = [];
+    h.routineByDay[dayOfWeek].push({ id: 'ex_' + Date.now() + Math.random().toString(16).slice(2,5), name, setsReps: setsReps || '4x12', restSeconds: restSeconds || modalRestSeconds || 60, lastDoneDateIso: null });
+    saveState(); openRoutineModal(habitId, dayOfWeek); render();
+  }
+  function cycleRoutineExRest(habitId, dayOfWeek, exId) {
+    const h = state.habits.find(x => x.id === habitId);
+    const list = h && h.routineByDay && h.routineByDay[dayOfWeek];
+    if (!list) return;
+    const ex = list.find(x => x.id === exId);
+    if (!ex) return;
+    const idx = REST_CYCLE.indexOf(ex.restSeconds || 60);
+    ex.restSeconds = REST_CYCLE[(idx + 1) % REST_CYCLE.length];
+    saveState(); openRoutineModal(habitId, dayOfWeek); render();
+  }
+  function submitRoutineEx(habitId, dayOfWeek) {
+    const name = document.getElementById('rtExName').value.trim();
+    const sets = document.getElementById('rtExSets').value.trim() || '4x12';
+    if (!name) return;
+    addRoutineEx(habitId, dayOfWeek, name, sets, modalRestSeconds);
+  }
+  function toggleRoutineEx(habitId, dayOfWeek, exId) {
+    const h = state.habits.find(x => x.id === habitId);
+    const list = h && h.routineByDay && h.routineByDay[dayOfWeek];
+    if (!list) return;
+    const ex = list.find(x => x.id === exId);
+    const todayIso = isoDate(getTodayDate());
+    if (ex) ex.lastDoneDateIso = isExDoneToday(ex) ? null : todayIso;
+    saveState(); openRoutineModal(habitId, dayOfWeek); render();
+  }
+  function removeRoutineEx(habitId, dayOfWeek, exId) {
+    const h = state.habits.find(x => x.id === habitId);
+    if (!h || !h.routineByDay || !h.routineByDay[dayOfWeek]) return;
+    h.routineByDay[dayOfWeek] = h.routineByDay[dayOfWeek].filter(x => x.id !== exId);
+    saveState(); openRoutineModal(habitId, dayOfWeek); render();
+  }
+
   function toggleCompletion(habitId, date) {
+    const h = state.habits.find(x => x.id === habitId);
+    if (h && !canMarkHabitOnDate(h, date)) {
+      showToast(lockReason(h, date));
+      return;
+    }
     const iso = isoDate(date);
     const idx = state.completions.findIndex(c => c.habitId === habitId && c.dateIso === iso);
     if (idx >= 0) {
       state.completions.splice(idx, 1);
       state.settings.coins = Math.max(0, state.settings.coins - 10);
     } else {
-      const h = state.habits.find(x => x.id === habitId);
       state.completions.push({ habitId, dateIso: iso, ts: Date.now(), duration: h ? h.duration : 60 });
       state.settings.coins += 10;
       showToast(`${h ? h.name : 'Ejercicio'} completado (+10 monedas)`);
@@ -823,7 +1021,7 @@
   }
 
   function renderHoy(container) {
-    const today = new Date(); today.setHours(0,0,0,0);
+    const today = getTodayDate();
     const weekStart = startOfWeek(today);
     const schedToday = state.habits.filter(h => scheduledOn(h, today));
     const doneTodayCount = schedToday.filter(h => isDone(h.id, today)).length;
@@ -880,6 +1078,7 @@
       ${list.map(h => {
         const isTodaySched = scheduledOn(h, today);
         const doneToday = isDone(h.id, today);
+        const canMarkToday = canMarkHabitOnDate(h, today);
         let weekDone = 0;
         for (let i=0;i<7;i++) if (isDone(h.id, addDays(weekStart, i))) weekDone++;
         const wPct = Math.min(100, Math.round((weekDone / Math.max(1, h.days.length)) * 100));
@@ -894,10 +1093,17 @@
                 const dSched = scheduledOn(h, d);
                 const isT = isoDate(d) === isoDate(today);
                 const cls = dDone ? 'done' : (isT ? 'today' : (dSched ? 'sched' : ''));
-                return `<div class="day-pill ${cls}" onclick="toggleCompletion('${h.id}', new Date('${d.toISOString()}'))">
+                const unlockedDay = canMarkHabitOnDate(h, d);
+                const dow = isoWeekday(d);
+                const hasRt = h.routineByDay && h.routineByDay[dow] && h.routineByDay[dow].length > 0;
+                return `<div class="day-pill ${cls}" style="${!unlockedDay && !dDone ? 'opacity:0.6;' : ''}user-select:none;"
+                  oncontextmenu="return false"
+                  onpointerdown="startLP(()=>openRoutineModalByLongPress('${h.id}', ${dow}))"
+                  onpointerup="cancelLP()" onpointerleave="cancelLP()" onpointercancel="cancelLP()"
+                  onclick="if(_lpFired){_lpFired=false;return;} toggleCompletion('${h.id}', parseIsoLocal('${isoDate(d)}'))">
                   <div class="dnum">${d.getDate()}</div>
                   <div class="dname">${DAY_SHORT[i]}</div>
-                  <div class="day-dot"></div>
+                  <div class="day-dot" style="${!dDone && hasRt ? 'background:var(--amber);' : ''}"></div>
                 </div>`;
               }).join('')}
             </div>`;
@@ -910,7 +1116,7 @@
                 const dDone = isDone(h.id, d);
                 const dSched = scheduledOn(h, d);
                 const bg = dDone ? 'var(--accent)' : (dSched ? 'var(--accent-soft)' : 'var(--card-elev)');
-                return `<div onclick="toggleCompletion('${h.id}', new Date('${d.toISOString()}'))" style="height:15px;border-radius:4px;background:${bg};cursor:pointer;"></div>`;
+                return `<div onclick="toggleCompletion('${h.id}', parseIsoLocal('${isoDate(d)}'))" style="height:15px;border-radius:4px;background:${bg};cursor:pointer;"></div>`;
               }).join('')}
             </div>`;
           } else {
@@ -927,7 +1133,12 @@
             </div>`;
           }
 
+          const hintDow = isTodaySched ? isoWeekday(today) : (h.days[0] || isoWeekday(today));
+          const rtCount = (h.routineByDay && h.routineByDay[hintDow]) ? h.routineByDay[hintDow].length : 0;
           bodyHtml += `
+            <div style="font-size:11px;color:var(--muted);margin-top:9px;">
+              ${rtCount > 0 ? `📋 ${rtCount} ejercicio(s) en rutina · Mantén un día para editar` : '💡 Mantén presionado el día correspondiente para agregar tu rutina'}
+            </div>
             <div class="card-actions">
               <button class="mini-btn" onclick="openHabitModal('${h.id}')">${ico('edit', 13)} Editar días</button>
               <button class="mini-btn accent" onclick="openFocus('${h.id}')">${ico('play', 12, 'var(--accent-bright)')} Focus ${h.duration} min</button>
@@ -941,7 +1152,7 @@
               <div class="habit-info">
                 <div class="habit-title-row">
                   <span class="habit-title">${h.name}</span>
-                  ${isTodaySched ? '<span class="hoy-tag">Hoy</span>' : ''}
+                  ${isTodaySched ? '<span class="hoy-tag">Hoy</span>' : (state.settings.smartDayLock ? `<span class="hoy-tag" style="background:var(--card-elev);border-color:var(--border);color:var(--muted);">${formatDaysSpanish(h.days)}</span>` : '')}
                 </div>
                 <div class="habit-meta">${ico('flame', 13, 'var(--accent-bright)')} ${weekDone>0?1:0}sem · ${h.days.length}x/semana · ${h.duration}m · ${h.category}</div>
                 <div class="progress-row">
@@ -949,7 +1160,7 @@
                   <span style="font-size:12px;font-weight:700;">${wPct}%</span>
                 </div>
               </div>
-              <div class="checkbox-box ${doneToday?'checked':''}" onclick="toggleCompletion('${h.id}', new Date('${today.toISOString()}'))">${doneToday ? ico('check', 18, 'var(--accent-bright)') : ''}</div>
+              <div class="checkbox-box ${doneToday?'checked':''}" style="${!canMarkToday && !doneToday ? 'opacity:0.65;' : ''}" onclick="toggleCompletion('${h.id}', parseIsoLocal('${isoDate(today)}'))">${doneToday ? ico('check', 18, 'var(--accent-bright)') : (!canMarkToday ? ico('lock', 15, 'var(--muted)') : '')}</div>
             </div>
             ${bodyHtml}
           </div>`;
@@ -1025,7 +1236,7 @@
           const s = state.habits.filter(h => scheduledOn(h, d));
           const allDone = s.length > 0 && s.every(h => isDone(h.id, d));
           return `
-            <div onclick="planSelectedDate=new Date('${d.toISOString()}');render()"
+            <div onclick="planSelectedDate=parseIsoLocal('${isoDate(d)}');render()"
               style="background:${sel?'linear-gradient(160deg,var(--accent),var(--accent-bright))':'var(--card)'};border-radius:16px;padding:10px 4px;text-align:center;cursor:pointer;border:1px solid ${sel?'var(--accent-bright)':'var(--border)'};${sel?'box-shadow:0 4px 16px var(--accent-glow);':''}">
               <div style="font-size:12px;color:${sel?'rgba(255,255,255,0.9)':'var(--muted)'};">${DAY_LOWER[i]}</div>
               <div style="font-size:16px;font-weight:800;margin:4px 0 6px;">${d.getDate()}</div>
@@ -1048,14 +1259,21 @@
         </div>
       ` : dayHabits.map(h => {
         const dDone = isDone(h.id, planSelectedDate);
+        const canMarkPlan = canMarkHabitOnDate(h, planSelectedDate);
+        const dow = isoWeekday(planSelectedDate);
+        const rtCount = (h.routineByDay && h.routineByDay[dow]) ? h.routineByDay[dow].length : 0;
         return `
-          <div class="card" style="display:flex;align-items:center;gap:12px;cursor:pointer;" onclick="openFocus('${h.id}')">
+          <div class="card" style="display:flex;align-items:center;gap:12px;cursor:pointer;user-select:none;"
+            oncontextmenu="return false"
+            onpointerdown="startLP(()=>openRoutineModalByLongPress('${h.id}', ${dow}))"
+            onpointerup="cancelLP()" onpointerleave="cancelLP()" onpointercancel="cancelLP()"
+            onclick="if(_lpFired){_lpFired=false;return;} openFocus('${h.id}')">
             <div class="habit-icon">${ico(h.icon, 24, 'var(--accent-bright)')}</div>
             <div style="flex:1;">
               <div style="font-size:17px;font-weight:700;">${h.name}</div>
-              <div style="font-size:12px;color:var(--muted);margin-top:2px;display:flex;align-items:center;gap:4px;">${ico('timer', 13, 'var(--accent-bright)')} ${h.duration} min · ${h.category}</div>
+              <div style="font-size:12px;color:var(--muted);margin-top:2px;display:flex;align-items:center;gap:4px;">${ico('timer', 13, 'var(--accent-bright)')} ${rtCount>0 ? `${h.duration} min · ${rtCount} ejercicio(s)` : `${h.duration} min · Mantén presionado para rutina`}</div>
             </div>
-            <div class="checkbox-box ${dDone?'checked':''}" onclick="event.stopPropagation();toggleCompletion('${h.id}', new Date('${planSelectedDate.toISOString()}'))">${dDone?ico('check', 18, 'var(--accent-bright)'):''}</div>
+            <div class="checkbox-box ${dDone?'checked':''}" style="${!canMarkPlan && !dDone ? 'opacity:0.65;' : ''}" onclick="event.stopPropagation();toggleCompletion('${h.id}', parseIsoLocal('${isoDate(planSelectedDate)}'))">${dDone?ico('check', 18, 'var(--accent-bright)'):(!canMarkPlan?ico('lock', 15, 'var(--muted)'):'')}</div>
           </div>`;
       }).join('')}
     `;
@@ -1247,6 +1465,10 @@
           <div class="settings-left"><div class="settings-ico">${ico('triceps', 17)}</div><span>Mi rutina semanal</span></div>
           <span style="color:var(--muted);">›</span>
         </div>
+        <div class="settings-row" onclick="state.settings.smartDayLock=!state.settings.smartDayLock;saveState();render();showToast(state.settings.smartDayLock?'Bloqueo inteligente activado':'Bloqueo desactivado');">
+          <div class="settings-left"><div class="settings-ico">${ico('lock', 17)}</div><span>Bloqueo inteligente por día</span></div>
+          <span style="font-size:12px;font-weight:700;color:${state.settings.smartDayLock?'var(--accent-bright)':'var(--muted)'};">${state.settings.smartDayLock?'Activo':'Desactivado'}</span>
+        </div>
         <div class="settings-row" onclick="if(confirm('¿Reiniciar datos de prueba?')){state=defaultData();saveState();applyAccent();render();showToast('Datos restaurados');}">
           <div class="settings-left"><div class="settings-ico">${ico('database', 17)}</div><span>Restaurar rutina por defecto</span></div>
           <span style="color:var(--muted);">›</span>
@@ -1262,9 +1484,56 @@
     `;
   }
 
+  function parseSetsCount(setsReps) {
+    const m = String(setsReps || '').match(/^\s*(\d+)\s*[xX×]/);
+    const n = m ? parseInt(m[1], 10) : 4;
+    return Math.max(1, Math.min(15, n));
+  }
+
+  function playGentleBeep() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.12, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.35);
+    } catch {}
+    if (navigator.vibrate) navigator.vibrate([120, 80, 120]);
+  }
+
+  function ensureTicker() {
+    clearInterval(focus.interval);
+    if (!focus.running) return;
+    focus.interval = setInterval(() => {
+      focus.remainingSecs--;
+      if (focus.remainingSecs <= 0) {
+        finishFocusNow();
+        return;
+      }
+      if (focus.resting) {
+        focus.restRemaining--;
+        if (focus.restRemaining <= 0) {
+          focus.resting = false;
+          focus.phase = 'ACTIVE_SET';
+          focus.currentSet = Math.min(focus.totalSets, focus.currentSet + 1);
+          playGentleBeep();
+          showToast(`¡Descanso terminado! Comienza Serie ${focus.currentSet}`);
+        }
+      }
+      if (document.getElementById('focusOverlay').classList.contains('open')) renderFocusSheet();
+      if (currentTab === 'hoy') render();
+    }, 1000);
+  }
+
   function openFocus(habitId) {
-    if (!focus.running) {
-      const today = new Date();
+    if (!focus.running && focus.phase === 'IDLE') {
+      const today = getTodayDate();
       const targetHabit = habitId
         ? state.habits.find(h => h.id === habitId)
         : (state.habits.find(h => scheduledOn(h, today)) || state.habits[0]);
@@ -1279,28 +1548,295 @@
   }
   function closeFocus() { document.getElementById('focusOverlay').classList.remove('open'); }
 
+  function startWorkoutSession(habitId) {
+    const h = state.habits.find(x => x.id === habitId);
+    if (!h) return;
+    const todayDow = isoWeekday(getTodayDate());
+    const list = (h.routineByDay && h.routineByDay[todayDow]) ? h.routineByDay[todayDow] : [];
+    const first = list.find(x => !isExDoneToday(x)) || list[0] || null;
+    focus.habitId = h.id;
+    focus.targetSecs = h.duration * 60;
+    focus.remainingSecs = focus.targetSecs;
+    focus.running = true;
+    focus.resting = false;
+    focus.activeExerciseId = first ? first.id : null;
+    focus.currentSet = 1;
+    focus.totalSets = first ? parseSetsCount(first.setsReps) : 4;
+    focus.restDuration = (first && first.restSeconds) ? first.restSeconds : 60;
+    focus.restRemaining = focus.restDuration;
+    focus.phase = first ? 'ACTIVE_SET' : 'BETWEEN_EXERCISES';
+    ensureTicker();
+    renderFocusSheet();
+    render();
+  }
+
+  function completeCurrentSet() {
+    const h = state.habits.find(x => x.id === focus.habitId);
+    if (!h) return;
+    const today = getTodayDate();
+    const todayDow = isoWeekday(today);
+    const list = (h.routineByDay && h.routineByDay[todayDow]) ? h.routineByDay[todayDow] : [];
+    const activeEx = list.find(x => x.id === focus.activeExerciseId);
+
+    if (focus.currentSet < focus.totalSets) {
+      focus.resting = true;
+      focus.phase = 'RESTING';
+      focus.restRemaining = focus.restDuration;
+    } else {
+      if (activeEx) activeEx.lastDoneDateIso = isoDate(today);
+      focus.resting = false;
+      focus.activeExerciseId = null;
+      const allDone = list.length > 0 && list.every(x => isExDoneToday(x));
+      focus.phase = allDone ? 'COMPLETED' : 'BETWEEN_EXERCISES';
+      saveState();
+      playGentleBeep();
+      if (allDone && canMarkHabitOnDate(h, today) && !isDone(h.id, today)) {
+        toggleCompletion(h.id, today);
+      } else {
+        showToast(allDone ? `¡Rutina de ${h.name} completada!` : '¡Ejercicio terminado! Elige el siguiente');
+      }
+    }
+    renderFocusSheet();
+    render();
+  }
+
+  function skipRest() {
+    if (!focus.resting) return;
+    focus.resting = false;
+    focus.phase = 'ACTIVE_SET';
+    focus.currentSet = Math.min(focus.totalSets, focus.currentSet + 1);
+    renderFocusSheet();
+  }
+
+  function addRestSecs(n) {
+    if (!focus.resting) return;
+    focus.restRemaining += n;
+    renderFocusSheet();
+  }
+
+  function setRestDuration(sec) {
+    const clamped = Math.max(15, Math.min(600, sec));
+    focus.restDuration = clamped;
+    if (focus.resting) focus.restRemaining = clamped;
+    const h = state.habits.find(x => x.id === focus.habitId);
+    const todayDow = isoWeekday(getTodayDate());
+    if (h && h.routineByDay && h.routineByDay[todayDow] && focus.activeExerciseId) {
+      const ex = h.routineByDay[todayDow].find(x => x.id === focus.activeExerciseId);
+      if (ex) ex.restSeconds = clamped;
+      saveState();
+    }
+    renderFocusSheet();
+  }
+
+  function startExerciseInSession(exId) {
+    const h = state.habits.find(x => x.id === focus.habitId);
+    if (!h) return;
+    const todayDow = isoWeekday(getTodayDate());
+    const list = (h.routineByDay && h.routineByDay[todayDow]) ? h.routineByDay[todayDow] : [];
+    const ex = list.find(x => x.id === exId);
+    if (!ex) return;
+    if (!focus.running) {
+      focus.running = true;
+      ensureTicker();
+    }
+    focus.activeExerciseId = ex.id;
+    focus.currentSet = 1;
+    focus.totalSets = parseSetsCount(ex.setsReps);
+    focus.restDuration = ex.restSeconds || 60;
+    focus.restRemaining = focus.restDuration;
+    focus.resting = false;
+    focus.phase = 'ACTIVE_SET';
+    renderFocusSheet();
+    render();
+  }
+
+  function loadSuggestedIntoSession() {
+    const h = state.habits.find(x => x.id === focus.habitId);
+    if (!h) return;
+    const todayDow = isoWeekday(getTodayDate());
+    if (!h.routineByDay) h.routineByDay = {};
+    if (!h.routineByDay[todayDow]) h.routineByDay[todayDow] = [];
+    suggestedForHabit(h.name).forEach(([sn, ss, sr], idx) => {
+      h.routineByDay[todayDow].push({ id: 'ex_' + Date.now() + '_' + idx, name: sn, setsReps: ss, restSeconds: sr, lastDoneDateIso: null });
+    });
+    saveState();
+    renderFocusSheet();
+    render();
+  }
+
   function renderFocusSheet() {
+    const today = getTodayDate();
+    const todayDow = isoWeekday(today);
     const h = state.habits.find(x => x.id === focus.habitId) || state.habits[0];
-    document.getElementById('focusHabitLabel').textContent = h ? h.name : 'Ejercicio';
-    const m = Math.floor(focus.remainingSecs / 60);
-    const s = focus.remainingSecs % 60;
-    document.getElementById('focusTimeDisplay').textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-    document.getElementById('focusStateLabel').textContent = focus.running ? 'En curso...' : 'Listo para empezar';
-    document.getElementById('focusResetBtn').innerHTML = ico('reset', 18);
-    document.getElementById('focusFinishIcon').innerHTML = ico('check', 15, 'var(--accent-bright)');
-    document.getElementById('focusStartBtn').innerHTML = focus.running
-      ? `${ico('pause', 16, '#fff')} Pausar`
-      : (focus.remainingSecs < focus.targetSecs ? `${ico('play', 16, '#fff')} Continuar` : `${ico('play', 16, '#fff')} Iniciar`);
-    const ratio = focus.remainingSecs / Math.max(1, focus.targetSecs);
-    document.getElementById('focusRing').setAttribute('stroke-dashoffset', String(490.09 * (1 - ratio)));
+    const allowedToday = !h || canMarkHabitOnDate(h, today);
+    const exercises = (h && h.routineByDay && h.routineByDay[todayDow]) ? h.routineByDay[todayDow] : [];
+    const activeEx = exercises.find(x => x.id === focus.activeExerciseId);
 
-    document.getElementById('focusHabitChips').innerHTML = state.habits.map(item => `
-      <div class="chip ${item.id===focus.habitId?'active':''}" onclick="if(!focus.running){focus.habitId='${item.id}';focus.targetSecs=${item.duration}*60;focus.remainingSecs=focus.targetSecs;renderFocusSheet();}">${item.name}</div>
-    `).join('');
+    const gm = Math.floor(focus.remainingSecs / 60);
+    const gs = focus.remainingSecs % 60;
+    const globalText = `${String(gm).padStart(2,'0')}:${String(gs).padStart(2,'0')}`;
 
-    document.getElementById('focusPresetRow').innerHTML = [30,45,60,90].map(mins => `
-      <div class="chip ${(focus.targetSecs/60)===mins?'active':''}" onclick="if(!focus.running){focus.targetSecs=${mins}*60;focus.remainingSecs=focus.targetSecs;renderFocusSheet();}">${mins===60?'1 hora':mins+'m'}</div>
-    `).join('');
+    const rm = Math.floor(focus.restRemaining / 60);
+    const rs = focus.restRemaining % 60;
+    const restText = `${String(rm).padStart(2,'0')}:${String(rs).padStart(2,'0')}`;
+
+    let centerHtml = '';
+    if (focus.phase === 'IDLE' && !focus.running) {
+      const ratio = focus.remainingSecs / Math.max(1, focus.targetSecs);
+      centerHtml = `
+        <div style="display:flex;justify-content:center;margin:14px 0;">
+          <div style="position:relative;width:176px;height:176px;">
+            <svg viewBox="0 0 180 180" width="176" height="176">
+              <circle cx="90" cy="90" r="78" fill="none" stroke="var(--card-elev)" stroke-width="12"/>
+              <circle cx="90" cy="90" r="78" fill="none" stroke="var(--accent)" stroke-width="12"
+                stroke-linecap="round" stroke-dasharray="490.09" stroke-dashoffset="${490.09 * (1 - ratio)}"
+                transform="rotate(-90 90 90)"/>
+            </svg>
+            <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+              <div style="font-size:12px;font-weight:700;color:var(--accent-bright);">${h ? h.name : 'Ejercicio'}</div>
+              <div style="font-size:36px;font-weight:800;letter-spacing:-1px;">${globalText}</div>
+              <div style="font-size:11px;color:var(--muted);">${exercises.length} ejercicio(s) en rutina</div>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:center;gap:8px;margin-bottom:14px;">
+          ${[30,45,60,90].map(mins => `
+            <div class="chip ${(focus.targetSecs/60)===mins?'active':''}" onclick="focus.targetSecs=${mins}*60;focus.remainingSecs=focus.targetSecs;renderFocusSheet();">${mins===60?'1 hora':mins+'m'}</div>
+          `).join('')}
+        </div>
+        <button class="pill-btn primary" style="width:100%;justify-content:center;padding:13px;" onclick="startWorkoutSession('${h.id}')">
+          ${ico('play', 16, '#fff')} ¡Listo! Empezar entrenamiento
+        </button>`;
+    } else if (focus.phase === 'RESTING' && focus.resting) {
+      const rRatio = focus.restRemaining / Math.max(1, focus.restDuration);
+      centerHtml = `
+        <div class="card highlight" style="text-align:center;background:var(--card-elev);">
+          <div style="font-size:11px;font-weight:800;color:var(--accent-bright);letter-spacing:1px;">DESCANSO ENTRE SERIES</div>
+          <div style="display:flex;justify-content:center;margin:12px 0;">
+            <div style="position:relative;width:154px;height:154px;">
+              <svg viewBox="0 0 180 180" width="154" height="154">
+                <circle cx="90" cy="90" r="78" fill="none" stroke="var(--card)" stroke-width="12"/>
+                <circle cx="90" cy="90" r="78" fill="none" stroke="#F59E0B" stroke-width="12"
+                  stroke-linecap="round" stroke-dasharray="490.09" stroke-dashoffset="${490.09 * (1 - rRatio)}"
+                  transform="rotate(-90 90 90)"/>
+              </svg>
+              <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+                <div style="font-size:34px;font-weight:800;">${restText}</div>
+                <div style="font-size:11px;color:var(--muted);">Sigue: Serie ${Math.min(focus.totalSets, focus.currentSet+1)} de ${focus.totalSets}</div>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="pill-btn" style="padding:11px 14px;" onclick="addRestSecs(15)">+15s</button>
+            <button class="pill-btn primary" style="flex:1;justify-content:center;padding:11px;" onclick="skipRest()">Saltar descanso ⏭</button>
+          </div>
+        </div>`;
+    } else if (focus.phase === 'ACTIVE_SET' && activeEx) {
+      const dots = Array.from({length: focus.totalSets}, (_, idx) => {
+        const s = idx + 1;
+        const bg = s < focus.currentSet ? 'var(--accent)' : (s === focus.currentSet ? 'var(--accent-bright)' : 'var(--border)');
+        const sz = s === focus.currentSet ? 11 : 8;
+        return `<span style="width:${sz}px;height:${sz}px;border-radius:50%;background:${bg};display:inline-block;"></span>`;
+      }).join('');
+      const isLast = focus.currentSet >= focus.totalSets;
+      centerHtml = `
+        <div class="card highlight" style="text-align:center;background:var(--card-elev);">
+          <div style="font-size:11px;font-weight:800;color:var(--accent-bright);letter-spacing:1px;">EJERCICIO EN CURSO</div>
+          <div style="font-size:22px;font-weight:800;margin-top:6px;">${activeEx.name}</div>
+          <div style="font-size:13px;color:var(--muted);margin-top:2px;">${activeEx.setsReps}</div>
+          <div style="margin:12px auto 8px;display:inline-block;background:var(--accent-soft);border:1px solid var(--accent-border);color:var(--accent-bright);font-weight:800;font-size:15px;padding:7px 18px;border-radius:999px;">
+            Serie ${focus.currentSet} de ${focus.totalSets}
+          </div>
+          <div style="display:flex;justify-content:center;align-items:center;gap:6px;margin-bottom:16px;">${dots}</div>
+          <button class="pill-btn primary" style="width:100%;justify-content:center;padding:13px;" onclick="completeCurrentSet()">
+            ${ico('check', 16, '#fff')} ${isLast ? '¡Listo! Terminar ejercicio' : `¡Listo! Descansar (${formatRestLabel(focus.restDuration)})`}
+          </button>
+        </div>`;
+    } else if (focus.phase === 'COMPLETED') {
+      centerHtml = `
+        <div class="card highlight" style="display:flex;align-items:center;gap:12px;background:var(--accent-soft);">
+          ${ico('trophy', 28, '#F59E0B')}
+          <div>
+            <div style="font-size:16px;font-weight:800;">¡Rutina completada!</div>
+            <div style="font-size:12px;color:var(--muted);">Puedes agregar otro ejercicio o finalizar tu sesión.</div>
+          </div>
+        </div>`;
+    }
+
+    document.getElementById('focusSheetBody').innerHTML = `
+      <div class="sheet-handle"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+        <div>
+          <div style="font-size:19px;font-weight:800;">Sesión · ${h ? h.name : 'Focus'}</div>
+          <div style="font-size:12px;color:var(--muted);">Temporizador general de ${Math.round(focus.targetSecs/60)} min</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;background:${focus.running?'var(--accent-soft)':'var(--card-elev)'};border:1px solid ${focus.running?'var(--accent)':'var(--border)'};padding:6px 10px;border-radius:14px;">
+          ${ico('timer', 15, 'var(--accent-bright)')}
+          <span style="font-size:14px;font-weight:800;color:${focus.running?'var(--accent-bright)':'var(--text)'};">${globalText}</span>
+          <button onclick="toggleFocusRun()" style="background:none;border:none;color:var(--accent-bright);cursor:pointer;display:inline-flex;">${focus.running?ico('pause',15):ico('play',15)}</button>
+          <button onclick="resetFocus()" style="background:none;border:none;color:var(--muted);cursor:pointer;display:inline-flex;">${ico('reset',14)}</button>
+        </div>
+      </div>
+
+      <div class="chips-row" style="margin-top:12px;">
+        ${state.habits.map(item => {
+          const allowed = canMarkHabitOnDate(item, today);
+          return `<div class="chip ${item.id===focus.habitId?'active':''}" style="${!allowed?'opacity:0.55;':''}" onclick="if(!focus.running){if(${allowed}){focus.habitId='${item.id}';focus.targetSecs=${item.duration}*60;focus.remainingSecs=focus.targetSecs;renderFocusSheet();}else{showToast('Bloqueado: solo corresponde en su día');}}">${!allowed?'🔒 ':''}${item.name}</div>`;
+        }).join('')}
+      </div>
+
+      ${centerHtml}
+
+      <div style="margin:12px 0;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span style="font-size:12px;color:var(--muted);font-weight:600;">${activeEx ? `Descanso (${activeEx.name})` : 'Tiempo de descanso'}: <b style="color:var(--accent-bright);">${formatRestLabel(focus.restDuration)}</b></span>
+          <div style="display:flex;gap:5px;">
+            <button class="mini-btn" style="padding:3px 8px;font-size:11px;" onclick="setRestDuration(focus.restDuration-15)">-15s</button>
+            <button class="mini-btn" style="padding:3px 8px;font-size:11px;" onclick="setRestDuration(focus.restDuration+15)">+15s</button>
+          </div>
+        </div>
+        <div class="chips-row" style="margin-bottom:0;">
+          ${REST_CYCLE.map(sec => `
+            <div class="chip ${focus.restDuration===sec?'active':''}" style="font-size:11px;padding:5px 9px;border-radius:10px;" onclick="setRestDuration(${sec})">${formatRestLabel(sec)}</div>
+          `).join('')}
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0;">
+        <span style="font-size:11px;font-weight:800;color:var(--muted);letter-spacing:1px;">RUTINA DE HOY</span>
+        <button onclick="closeFocus();openRoutineModal('${h.id}',${todayDow})" style="background:none;border:none;color:var(--accent-bright);font-size:12px;font-weight:700;cursor:pointer;">+ Agregar ejercicio</button>
+      </div>
+
+      <div style="max-height:175px;overflow-y:auto;">
+        ${exercises.length === 0 ? `
+          <div class="card" style="text-align:center;padding:13px;background:var(--card-elev);margin-bottom:8px;">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Aún no tienes ejercicios cargados para hoy.</div>
+            <button class="pill-btn" style="background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent-bright);font-size:12px;" onclick="loadSuggestedIntoSession()">Cargar rutina sugerida de ${h.name}</button>
+          </div>
+        ` : exercises.map(ex => {
+          const isCur = ex.id === focus.activeExerciseId;
+          const exDone = isExDoneToday(ex);
+          return `
+            <div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 12px;margin-bottom:8px;background:${isCur?'var(--accent-soft)':'var(--card-elev)'};border-color:${isCur?'var(--accent)':'var(--border)'};">
+              <div style="flex:1;">
+                <div style="font-size:14px;font-weight:700;${exDone?'text-decoration:line-through;color:var(--muted);':''}">${ex.name}</div>
+                <div style="font-size:11px;color:var(--accent-bright);">${ex.setsReps} · Descanso ${formatRestLabel(ex.restSeconds || 60)}</div>
+              </div>
+              ${exDone ? ico('check', 18, 'var(--accent-bright)')
+                : (isCur && (focus.phase==='ACTIVE_SET'||focus.phase==='RESTING')
+                  ? `<span style="font-size:11px;font-weight:800;color:var(--accent-bright);">En curso</span>`
+                  : `<button class="pill-btn primary" style="padding:6px 11px;font-size:12px;" onclick="startExerciseInSession('${ex.id}')">Empezar</button>`)}
+            </div>`;
+        }).join('')}
+      </div>
+
+      <div style="text-align:center;margin-top:10px;">
+        <button onclick="${allowedToday ? 'finishFocusNow()' : `showToast('Solo se puede marcar en su día correspondiente')`}" style="background:none;border:none;color:${allowedToday?'var(--accent-bright)':'var(--muted)'};font-weight:700;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+          ${ico(allowedToday?'check':'lock', 15, allowedToday?'var(--accent-bright)':'var(--muted)')}
+          ${allowedToday ? 'Finalizar sesión y marcar como hecho' : 'Solo se puede marcar en su día correspondiente'}
+        </button>
+      </div>
+    `;
   }
 
   function toggleFocusRun() {
@@ -1308,13 +1844,12 @@
       focus.running = false;
       clearInterval(focus.interval);
     } else {
+      if (focus.phase === 'IDLE') {
+        startWorkoutSession(focus.habitId);
+        return;
+      }
       focus.running = true;
-      focus.interval = setInterval(() => {
-        focus.remainingSecs--;
-        if (focus.remainingSecs <= 0) { finishFocusNow(); return; }
-        renderFocusSheet();
-        if (currentTab === 'hoy') render();
-      }, 1000);
+      ensureTicker();
     }
     renderFocusSheet();
     render();
@@ -1322,19 +1857,26 @@
 
   function resetFocus() {
     focus.running = false;
+    focus.resting = false;
+    focus.phase = 'IDLE';
+    focus.currentSet = 1;
     clearInterval(focus.interval);
     focus.remainingSecs = focus.targetSecs;
+    focus.restRemaining = focus.restDuration;
     renderFocusSheet();
     render();
   }
 
   function finishFocusNow() {
     focus.running = false;
+    focus.resting = false;
+    focus.phase = 'IDLE';
     clearInterval(focus.interval);
-    const today = new Date();
+    const today = getTodayDate();
     if (focus.habitId && !isDone(focus.habitId, today)) toggleCompletion(focus.habitId, today);
     else showToast('Sesión Focus completada');
     focus.remainingSecs = focus.targetSecs;
+    focus.restRemaining = focus.restDuration;
     closeFocus();
     render();
   }
@@ -1489,6 +2031,7 @@
   }
 
   applyAccent();
+  renderSimBar();
   render();
 </script>
 </body>

@@ -1,8 +1,10 @@
 package com.mividaenorden.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +42,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,14 +58,17 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PlanScreen(
     data: AppData,
     onToggleHabit: (String, LocalDate) -> Unit,
     onToggleTask: (String) -> Unit,
-    onOpenFocus: (Habit?) -> Unit
+    onOpenFocus: (Habit?) -> Unit,
+    onOpenRoutine: (Habit, Int) -> Unit
 ) {
     val p = LocalAppPalette.current
+    val haptic = LocalHapticFeedback.current
     val today = remember { LocalDate.now() }
     var selectedDate by remember { mutableStateOf(today) }
     var weekCollapsed by remember { mutableStateOf(false) }
@@ -180,7 +187,17 @@ fun PlanScreen(
                                 .weight(1f)
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(if (isSelected) p.accent else p.card)
-                                .clickable { selectedDate = d }
+                                .combinedClickable(
+                                    onClick = { selectedDate = d },
+                                    onLongClick = {
+                                        selectedDate = d
+                                        val firstHabit = sched.firstOrNull()
+                                        if (firstHabit != null) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            onOpenRoutine(firstHabit, d.dayOfWeek.value)
+                                        }
+                                    }
+                                )
                                 .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -281,13 +298,26 @@ fun PlanScreen(
         } else {
             items(dayHabits, key = { it.id }) { habit ->
                 val done = StatsCalculator.isCompletedOn(data.completions, habit.id, selectedDate)
+                val canMark = StatsCalculator.canMarkHabitOnDate(
+                    habit = habit,
+                    date = selectedDate,
+                    today = today,
+                    smartLockEnabled = data.settings.smartDayLockEnabled
+                )
+                val routineCount = habit.routineByDay[selectedDate.dayOfWeek.value].orEmpty().size
                 AppCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { onOpenFocus(habit) }
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .combinedClickable(
+                                onClick = { onOpenFocus(habit) },
+                                onLongClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onOpenRoutine(habit, selectedDate.dayOfWeek.value)
+                                }
+                            )
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -312,7 +342,11 @@ fun PlanScreen(
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Text(
-                                    text = "${habit.durationMinutes} min · ${habit.category}",
+                                    text = if (routineCount > 0) {
+                                        "${habit.durationMinutes} min · $routineCount ejercicio(s)"
+                                    } else {
+                                        "${habit.durationMinutes} min · Mantén presionado para rutina"
+                                    },
                                     color = p.textSecondary,
                                     fontSize = 12.sp
                                 )
@@ -320,6 +354,7 @@ fun PlanScreen(
                         }
                         HabitCheckBox(
                             checked = done,
+                            locked = !canMark,
                             onToggle = { onToggleHabit(habit.id, selectedDate) }
                         )
                     }

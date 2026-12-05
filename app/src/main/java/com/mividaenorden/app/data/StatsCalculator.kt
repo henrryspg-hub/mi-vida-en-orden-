@@ -35,6 +35,48 @@ object StatsCalculator {
         return date.dayOfWeek.value in habit.scheduledDays
     }
 
+    fun canMarkHabitOnDate(
+        habit: Habit,
+        date: LocalDate,
+        today: LocalDate,
+        smartLockEnabled: Boolean
+    ): Boolean {
+        if (!smartLockEnabled) return true
+        return date == today && isScheduledOn(habit, date)
+    }
+
+    fun formatScheduledDaysSpanish(days: List<Int>): String {
+        val names = days.sorted().map { d ->
+            when (d) {
+                1 -> "Lunes"
+                2 -> "Martes"
+                3 -> "Miércoles"
+                4 -> "Jueves"
+                5 -> "Viernes"
+                6 -> "Sábado"
+                else -> "Domingo"
+            }
+        }
+        return when (names.size) {
+            0 -> "ningún día"
+            1 -> names[0]
+            else -> names.dropLast(1).joinToString(", ") + " y " + names.last()
+        }
+    }
+
+    fun lockReasonMessage(habit: Habit, date: LocalDate, today: LocalDate): String {
+        val daysLabel = formatScheduledDaysSpanish(habit.scheduledDays)
+        return when {
+            !isScheduledOn(habit, date) ->
+                "Bloqueado: ${habit.name} solo corresponde los $daysLabel"
+            date.isAfter(today) ->
+                "Bloqueado: aún no es ese día. Solo puedes marcar hoy si corresponde"
+            date.isBefore(today) ->
+                "Bloqueado: no puedes marcar días pasados (${habit.name}: $daysLabel)"
+            else -> ""
+        }
+    }
+
     fun scheduledHabitsForDate(habits: List<Habit>, date: LocalDate): List<Habit> {
         return habits.filter { isScheduledOn(it, date) }
     }

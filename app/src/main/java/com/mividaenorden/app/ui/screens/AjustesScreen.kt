@@ -40,6 +40,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -68,6 +70,7 @@ fun AjustesScreen(
     onUpdateAppStyle: (String) -> Unit,
     onUpdateAccentColor: (String) -> Unit,
     onUpdateDefaultWorkoutMinutes: (Int) -> Unit,
+    onToggleSmartDayLock: (Boolean) -> Unit,
     onResetWeeklyRoutine: () -> Unit,
     onExportJson: () -> String,
     onImportJson: (String) -> Boolean
@@ -302,9 +305,9 @@ fun AjustesScreen(
         AlertDialog(
             onDismissRequest = { showPreferencesDialog = false },
             containerColor = p.card,
-            title = { Text("Duración del Focus", color = p.textPrimary, fontWeight = FontWeight.Bold) },
+            title = { Text("Preferencias", color = p.textPrimary, fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         "Duración por defecto al iniciar tu sesión de ejercicio:",
                         color = p.textSecondary,
@@ -328,6 +331,35 @@ fun AjustesScreen(
                                 )
                             }
                         }
+                    }
+                    HorizontalDivider(color = p.border)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Bloqueo inteligente por día",
+                                color = p.textPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Solo permite marcar el ejercicio que toca hoy",
+                                color = p.textSecondary,
+                                fontSize = 11.sp
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = data.settings.smartDayLockEnabled,
+                            onCheckedChange = onToggleSmartDayLock,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = p.accent
+                            )
+                        )
                     }
                 }
             },

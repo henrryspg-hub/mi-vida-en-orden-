@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.EventNote
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SportsMartialArts
@@ -293,17 +294,28 @@ fun HabitIconBadge(
 fun HabitCheckBox(
     checked: Boolean,
     onToggle: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    locked: Boolean = false
 ) {
     val p = LocalAppPalette.current
     Box(
         modifier = modifier
             .size(34.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(if (checked) p.accentSoft else Color.Transparent)
+            .background(
+                when {
+                    checked -> p.accentSoft
+                    locked -> p.cardElevated.copy(alpha = 0.65f)
+                    else -> Color.Transparent
+                }
+            )
             .border(
                 width = 1.5.dp,
-                color = if (checked) p.accent else p.border,
+                color = when {
+                    checked -> p.accent
+                    locked -> p.border.copy(alpha = 0.5f)
+                    else -> p.border
+                },
                 shape = RoundedCornerShape(10.dp)
             )
             .clickable { onToggle() },
@@ -315,6 +327,13 @@ fun HabitCheckBox(
                 contentDescription = "Completado",
                 tint = p.accentBright,
                 modifier = Modifier.size(18.dp)
+            )
+        } else if (locked) {
+            Icon(
+                imageVector = Icons.Rounded.Lock,
+                contentDescription = "Bloqueado hasta su día",
+                tint = p.textSecondary.copy(alpha = 0.65f),
+                modifier = Modifier.size(15.dp)
             )
         }
     }

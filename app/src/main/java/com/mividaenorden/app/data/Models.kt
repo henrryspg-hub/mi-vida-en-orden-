@@ -3,6 +3,17 @@ package com.mividaenorden.app.data
 import kotlinx.serialization.Serializable
 
 @Serializable
+data class WorkoutExerciseItem(
+    val id: String,
+    val name: String,
+    val setsReps: String = "4x12",
+    val restSeconds: Int = 60,
+    val lastDoneDateIso: String? = null
+) {
+    fun isDoneOn(dateIso: String): Boolean = lastDoneDateIso == dateIso
+}
+
+@Serializable
 data class Habit(
     val id: String,
     val name: String,
@@ -10,7 +21,8 @@ data class Habit(
     val iconKey: String = "dumbbell",
     val scheduledDays: List<Int>, // ISO 1 = Lunes .. 7 = Domingo
     val durationMinutes: Int = 60,
-    val notes: String = ""
+    val notes: String = "",
+    val routineByDay: Map<Int, List<WorkoutExerciseItem>> = emptyMap()
 )
 
 @Serializable
@@ -44,7 +56,14 @@ data class FocusTimerState(
     val habitName: String? = null,
     val targetDurationSeconds: Int = 3600,
     val remainingSecondsWhenPaused: Int = 3600,
-    val endTimeEpochMs: Long? = null
+    val endTimeEpochMs: Long? = null,
+    val phase: String = "IDLE", // IDLE, ACTIVE_SET, RESTING, BETWEEN_EXERCISES, COMPLETED
+    val activeExerciseId: String? = null,
+    val currentSetNumber: Int = 1,
+    val totalSetsForActive: Int = 4,
+    val restDurationSeconds: Int = 60,
+    val isResting: Boolean = false,
+    val restEndTimeEpochMs: Long? = null
 )
 
 @Serializable
@@ -53,8 +72,10 @@ data class UserSettings(
     val appStyle: String = "Clásico",
     val accentColorKey: String = "purple",
     val defaultWorkoutMinutes: Int = 60,
+    val defaultRestSeconds: Int = 60,
     val dailyReminderEnabled: Boolean = false,
     val dailyReminderHour: Int = 18,
+    val smartDayLockEnabled: Boolean = true,
     val coins: Int = 35,
     val unlockedRoomItemIds: List<String> = listOf(
         "cama",
@@ -139,4 +160,55 @@ object DefaultRoutine {
             notes = "Sábado · 1 hora"
         )
     )
+
+    fun suggestedExercisesFor(habitName: String): List<Triple<String, String, Int>> {
+        val lower = habitName.lowercase()
+        return when {
+            "tríceps" in lower || "triceps" in lower -> listOf(
+                Triple("Extensión en polea alta", "4x12", 60),
+                Triple("Press francés", "4x10", 90),
+                Triple("Fondos en paralelas", "3x12", 90),
+                Triple("Patada con mancuerna", "3x15", 45)
+            )
+            "pecho" in lower -> listOf(
+                Triple("Press de banca plano", "4x10", 120),
+                Triple("Press inclinado mancuernas", "4x12", 90),
+                Triple("Aperturas en máquina", "3x15", 60),
+                Triple("Cruces en polea", "3x12", 60)
+            )
+            "bíceps" in lower || "biceps" in lower -> listOf(
+                Triple("Curl con barra Z", "4x10", 90),
+                Triple("Curl martillo mancuernas", "4x12", 60),
+                Triple("Curl en banco predicador", "3x12", 60),
+                Triple("Curl concentrado", "3x15", 45)
+            )
+            "pierna" in lower -> listOf(
+                Triple("Sentadilla libre", "4x10", 120),
+                Triple("Prensa 45°", "4x12", 90),
+                Triple("Extensión de cuádriceps", "3x15", 60),
+                Triple("Curl femoral + gemelos", "4x12", 60)
+            )
+            else -> listOf(
+                Triple("Calentamiento", "10 min", 30),
+                Triple("Serie principal", "4x12", 90),
+                Triple("Estiramiento final", "5 min", 30)
+            )
+        }
+    }
+
+    fun formatRestSeconds(seconds: Int): String {
+        val mins = seconds / 60
+        val secs = seconds % 60
+        return when {
+            mins == 0 -> "${secs}s"
+            secs == 0 -> "${mins}m"
+            else -> "${mins}m ${secs}s"
+        }
+    }
+
+    fun parseSetsCount(setsReps: String): Int {
+        val match = Regex("^\\s*(\\d+)\\s*[xX×]").find(setsReps)
+        val parsed = match?.groupValues?.getOrNull(1)?.toIntOrNull()
+        return (parsed ?: 4).coerceIn(1, 15)
+    }
 }
