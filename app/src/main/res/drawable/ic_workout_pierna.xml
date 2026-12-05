@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Kettlebell / Pierna & Squat -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M9,6C9,4.34 10.34,3 12,3C13.66,3 15,4.34 15,6V8H13.2V6C13.2,5.34 12.66,4.8 12,4.8C11.34,4.8 10.8,5.34 10.8,6V8H9V6Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M6.8,9.5C7.4,8.6 8.4,8 9.5,8H14.5C15.6,8 16.6,8.6 17.2,9.5C18.7,11.8 19,14.8 17.7,17.3C16.8,19.0 15.1,20 13.2,20H10.8C8.9,20 7.2,19.0 6.3,17.3C5.0,14.8 5.3,11.8 6.8,9.5ZM12,11.5C10.6,11.5 9.5,12.6 9.5,14C9.5,15.4 10.6,16.5 12,16.5C13.4,16.5 14.5,15.4 14.5,14C14.5,12.6 13.4,11.5 12,11.5Z" />
+</vector>
